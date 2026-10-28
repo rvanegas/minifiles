@@ -1,0 +1,29 @@
+# Sourced by the other scripts: configuration, and the ssh and aws commands.
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=/dev/null
+. "$ROOT/minifiles.conf"
+SSH="ssh -i $SSH_KEY -o BatchMode=yes"
+
+# Uploads use the AWS CLI's own credentials. A line AWS_PROFILE=... in
+# ~/.config/minifiles/upload.env picks a profile other than the default.
+if [ -f ~/.config/minifiles/upload.env ]; then
+  set -a
+  # shellcheck source=/dev/null
+  . ~/.config/minifiles/upload.env
+  set +a
+fi
+AWS="aws --region $REGION"
+
+# The server enforces the same pattern; see server/server.mjs.
+valid_path() {
+  [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._~-]*(/[A-Za-z0-9._~-]+)*$ ]] && [[ ! /$1/ =~ /\.\.?/ ]]
+}
+
+need_domain() {
+  [ -n "$DOMAIN" ] || { echo "Set DOMAIN in minifiles.conf first." >&2; exit 1; }
+}
+
+help() {
+  awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 { exit }' "$0"
+}

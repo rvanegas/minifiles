@@ -1,0 +1,101 @@
+#!/bin/bash
+#
+# One-time setup, safe to run again: the bucket, the service on the box, and
+# the Caddy site block.
+#
+#   bin/provision
+#
+# Needs, before it will run:
+#   * DOMAIN set in minifiles.conf
+#   * ~/.config/minifiles/server.env, mode 600, holding AWS_ACCESS_KEY_ID and
+#     AWS_SECRET_ACCESS_KEY for an IAM user whose only policy is
+#     iam/server-policy.json — read-only, on this bucket, and nothing else.
+#     Lightsail instances get no IAM role, so the box needs a key of its own.
+#
+# The Caddy block is added only once DOMAIN resolves to the box: Caddy asks
+# Let's Encrypt for a certificate as soon as it loads a block, and failing that
+# repeatedly gets the domain rate-limited. Run this again after the DNS change.
+set -euo pipefail
+. "$(dirname "$0")/_lib"
+
+case "${1:-}" in -h|--help) help; exit 0 ;; esac
+need_domain
+
+creds=~/.config/minifiles/server.env
+[ -f "$creds" ] || { echo "Missing $creds; see bin/provision --help" >&2; exit 1; }
+grep -q '^AWS_ACCESS_KEY_ID=' "$creds" && grep -q '^AWS_SECRET_ACCESS_KEY=' "$creds" \
+  || { echo "$creds needs AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY" >&2; exit 1; }
+
+echo "→ bucket $BUCKET"
+if ! $AWS s3api head-bucket --bucket "$BUCKET" 2>/dev/null; then
+  $AWS s3api create-bucket --bucket "$BUCKET" \
+    --create-bucket-configuration LocationConstraint="$REGION" >/dev/null
+fi
+# Private: the box's key is the only reader.
+$AWS s3api put-public-access-block --bucket "$BUCKET" --public-access-block-configuration \
+  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+
+echo "→ environment"
+# The salt is kept once made: a new one makes every past visitor look new.
+salt=$($SSH "$HOST" "grep -s '^VISITOR_SALT=' ~/minifiles-data/env | cut -d= -f2-" || true)
+[ -n "$salt" ] || salt=$(openssl rand -hex 32)
+{
+  echo "BUCKET=$BUCKET"
+  echo "AWS_REGION=$REGION"
+  echo "PORT=$PORT"
+  echo "DB_PATH=/home/ubuntu/minifiles-data/hits.db"
+  echo "VISITOR_SALT=$salt"
+  grep '^AWS_ACCESS_KEY_ID=\|^AWS_SECRET_ACCESS_KEY=' "$creds"
+} | $SSH "$HOST" 'mkdir -p ~/minifiles-data ~/minifiles/server && umask 077 && cat > ~/minifiles-data/env'
+
+echo "→ service"
+$SSH "$HOST" 'sudo tee /etc/systemd/system/minifiles.service >/dev/null && sudo systemctl daemon-reload && sudo systemctl enable -q minifiles' <<'UNIT'
+[Unit]
+Description=minifiles — a handful of files out of S3
+After=network-online.target
+Wants=network-online.target
+StartLimitBurst=5
+StartLimitIntervalSec=60
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/minifiles/server
+EnvironmentFile=/home/ubuntu/minifiles-data/env
+ExecStart=/usr/bin/node --no-warnings server.mjs
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=minifiles
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+"$ROOT/bin/deploy"
+
+echo "→ caddy"
+ip=${HOST#*@}
+resolved=$(dig +short A "$DOMAIN" | tail -1)
+if [ "$resolved" != "$ip" ]; then
+  echo "  $DOMAIN resolves to '${resolved:-nothing}', not $ip."
+  echo "  Add an A record for $DOMAIN → $ip, then run bin/provision again."
+  exit 0
+fi
+if $SSH "$HOST" "grep -q '^$DOMAIN {' /etc/caddy/Caddyfile"; then
+  echo "  already there"
+else
+  $SSH "$HOST" 'sudo tee -a /etc/caddy/Caddyfile >/dev/null' <<BLOCK
+
+# minifiles: a handful of files out of S3. See ~/src/minifiles on the Mac.
+$DOMAIN {
+	reverse_proxy 127.0.0.1:$PORT
+}
+BLOCK
+  $SSH "$HOST" '
+    sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 \
+      || { echo "  ✗ Caddyfile does not validate" >&2; exit 1; }
+    sudo systemctl reload caddy'
+fi
+echo "✓ https://$DOMAIN"

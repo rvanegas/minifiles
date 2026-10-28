@@ -1,0 +1,17 @@
+#!/bin/bash
+#
+# What is being served: size, when it was uploaded, and its URL.
+#
+#   bin/ls
+set -euo pipefail
+. "$(dirname "$0")/_lib"
+
+case "${1:-}" in -h|--help) help; exit 0 ;; esac
+need_domain
+
+$AWS s3api list-objects-v2 --bucket "$BUCKET" \
+  --query 'Contents[].[Size, LastModified, Key]' --output text \
+  | awk -v d="$DOMAIN" '$1 != "None" {
+      size = $1 >= 1048576 ? sprintf("%.1fM", $1/1048576) : $1 >= 1024 ? sprintf("%.0fK", $1/1024) : $1 "B"
+      printf "%7s  %s  https://%s/%s\n", size, substr($2, 1, 10), d, $3
+    }'

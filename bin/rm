@@ -1,0 +1,18 @@
+#!/bin/bash
+#
+# Stop serving a file. Its URL returns 404 from the next request on.
+#
+#   bin/rm PATH
+#
+# Its request history stays; bin/stats PATH still reads it.
+set -euo pipefail
+. "$(dirname "$0")/_lib"
+
+case "${1:-}" in -h|--help|'') help; exit 0 ;; esac
+path=${1#/}
+valid_path "$path" || { echo "Not a usable path: $path" >&2; exit 1; }
+
+$AWS s3api head-object --bucket "$BUCKET" --key "$path" >/dev/null 2>&1 \
+  || { echo "Nothing is served at /$path" >&2; exit 1; }
+$AWS s3 rm --only-show-errors "s3://$BUCKET/$path"
+echo "Removed: /$path"

@@ -1,0 +1,40 @@
+#!/bin/bash
+#
+# Upload a file, or replace one, and print its URL.
+#
+#   bin/put FILE                 served at /<FILE's basename>
+#   bin/put FILE PATH            served at /PATH, e.g. talks/2026-slides.pdf
+#   bin/put FILE PATH --download browsers save it rather than open it
+#
+# PATH is letters, digits, and . _ ~ -, with / between segments, and does not
+# start with _ . Content type comes from the extension. Replacing a file keeps
+# its request history; the history is keyed by path.
+set -euo pipefail
+. "$(dirname "$0")/_lib"
+
+download=false
+args=()
+for a in "$@"; do
+  case "$a" in
+    --download) download=true ;;
+    -h|--help) help; exit 0 ;;
+    *) args+=("$a") ;;
+  esac
+done
+[ ${#args[@]} -ge 1 ] && [ ${#args[@]} -le 2 ] || { help >&2; exit 1; }
+
+file=${args[0]}
+path=${args[1]:-$(basename "$file")}
+[ -f "$file" ] || { echo "No such file: $file" >&2; exit 1; }
+valid_path "$path" || { echo "Not a usable path: $path" >&2; exit 1; }
+need_domain
+
+extra=()
+if $download; then
+  extra+=(--content-disposition "attachment; filename=\"$(basename "$path")\"")
+fi
+
+verb=Uploaded
+$AWS s3api head-object --bucket "$BUCKET" --key "$path" >/dev/null 2>&1 && verb=Replaced
+$AWS s3 cp --only-show-errors "$file" "s3://$BUCKET/$path" ${extra[@]+"${extra[@]}"}
+echo "$verb: https://$DOMAIN/$path"

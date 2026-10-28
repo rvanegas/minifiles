@@ -1,0 +1,14 @@
+{
+  "name": "minifiles",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --no-warnings server.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1106.0"
+  }
+}
