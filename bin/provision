@@ -27,13 +27,14 @@ grep -q '^AWS_ACCESS_KEY_ID=' "$creds" && grep -q '^AWS_SECRET_ACCESS_KEY=' "$cr
   || { echo "$creds needs AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY" >&2; exit 1; }
 
 echo "→ bucket $BUCKET"
-if ! $AWS s3api head-bucket --bucket "$BUCKET" 2>/dev/null; then
+if ! $AWS s3api head-bucket --bucket "$BUCKET" >/dev/null 2>&1; then
   $AWS s3api create-bucket --bucket "$BUCKET" \
     --create-bucket-configuration LocationConstraint="$REGION" >/dev/null
 fi
-# Private: the box's key is the only reader.
-$AWS s3api put-public-access-block --bucket "$BUCKET" --public-access-block-configuration \
-  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+# Private by default: since 2023 a new bucket blocks all public access and
+# disables ACLs, so the box's key is the only reader. Nothing is set here
+# because the upload credential may not hold s3:PutBucketPublicAccessBlock;
+# an unsigned GET straight to S3 coming back 403 is the check.
 
 echo "→ environment"
 # The salt is kept once made: a new one makes every past visitor look new.

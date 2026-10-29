@@ -65,7 +65,8 @@ for (const h of hits) {
   days.set(d, entry);
 }
 const everyone = new Set(hits.map((h) => h.visitor));
-console.log(`${path}: ${hits.length} requests from ${everyone.size} visitors\n`);
+const n = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+console.log(`${path}: ${n(hits.length, "request")} from ${n(everyone.size, "visitor")}\n`);
 table([...days.values()], [
   ['day', (r) => r.day],
   ['requests', (r) => r.requests],
