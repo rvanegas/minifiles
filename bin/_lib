@@ -5,19 +5,27 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/minifiles.conf"
 SSH="ssh -i $SSH_KEY -o BatchMode=yes"
 
-# Uploads use the AWS CLI's own credentials. A line AWS_PROFILE=... in
-# ~/.config/minifiles/upload.env picks a profile other than the default.
-if [ -f ~/.config/minifiles/upload.env ]; then
+# Uploads are made as IAM minifiles-upload, whose key is in
+# ~/.config/minifiles/upload.env (mode 600): read, write, delete and list on
+# this bucket and nothing else. Exported for the aws CLI, which prefers it to
+# any profile.
+upload_env=~/.config/minifiles/upload.env
+if [ -f "$upload_env" ]; then
   set -a
   # shellcheck source=/dev/null
-  . ~/.config/minifiles/upload.env
+  . "$upload_env"
   set +a
 fi
+need_upload_key() {
+  [ -n "${AWS_ACCESS_KEY_ID:-}" ] \
+    || { echo "No upload key: $upload_env needs AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY" >&2; exit 1; }
+}
 AWS="aws --region $REGION"
 
 # The server enforces the same pattern; see server/server.mjs.
 valid_path() {
-  [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._~-]*(/[A-Za-z0-9._~-]+)*$ ]] && [[ ! /$1/ =~ /\.\.?/ ]]
+  [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._~-]*(/[A-Za-z0-9._~-]+)*$ ]] && [[ ! /$1/ =~ /\.\.?/ ]] \
+    && [ "$1" != healthz ]
 }
 
 need_domain() {

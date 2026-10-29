@@ -6,6 +6,7 @@
 // not an object in the bucket, including `/`, is a plain 404.
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 
@@ -61,7 +62,19 @@ function plain(res, status, body = '') {
   res.end(body);
 }
 
+// Stamped by bin/deploy, which checks that this is what answers afterwards.
+let commit = 'unknown';
+try {
+  commit = JSON.parse(readFileSync(new URL('deployed.json', import.meta.url))).commit;
+} catch {}
+
 const server = http.createServer(async (req, res) => {
+  // The one path that is not a file; bin/put refuses to upload to it.
+  if (req.url === '/healthz') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({ ok: true, commit }));
+  }
+
   const key = keyFor(req.url);
   if (!key) return plain(res, 404, 'Not found\n');
   if (req.method !== 'GET' && req.method !== 'HEAD') return plain(res, 405);

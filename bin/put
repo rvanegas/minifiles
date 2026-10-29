@@ -11,6 +11,7 @@
 # its request history; the history is keyed by path.
 set -euo pipefail
 . "$(dirname "$0")/_lib"
+need_upload_key
 
 download=false
 args=()

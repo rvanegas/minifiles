@@ -1,17 +1,32 @@
 #!/bin/bash
 #
-# Send server/ to the box, install, restart, and check it answers.
+# Send server/ to the box, install, restart, and check it answers with the
+# commit just sent, on the box and at the public hostname.
 #
-#   bin/deploy
+#   bin/deploy            refuses a dirty tree
+#   bin/deploy --dirty    ships the working tree anyway, stamped -dirty
 #
 # Only minifiles restarts; other services on the box are not touched. The box
 # must have been through bin/provision once.
 set -euo pipefail
 . "$(dirname "$0")/_lib"
 
-case "${1:-}" in -h|--help) help; exit 0 ;; esac
+dirty=false
+case "${1:-}" in
+  -h|--help) help; exit 0 ;;
+  --dirty) dirty=true ;;
+  '') ;;
+  *) echo "Unknown option: $1" >&2; exit 1 ;;
+esac
 
-echo "→ sync"
+commit=$(git -C "$ROOT" rev-parse --short HEAD)
+if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then
+  $dirty || { echo "The tree is dirty; commit, or pass --dirty" >&2; exit 1; }
+  commit="$commit-dirty"
+fi
+printf '{"commit":"%s"}\n' "$commit" > "$ROOT/server/deployed.json"
+
+echo "→ sync $commit"
 rsync -az --delete --exclude node_modules -e "$SSH" "$ROOT/server/" "$HOST:/home/ubuntu/minifiles/server/"
 
 echo "→ install and restart"
@@ -20,13 +35,18 @@ $SSH "$HOST" "
   cd ~/minifiles/server
   npm ci --omit=dev --silent --no-audit --no-fund
   sudo systemctl restart minifiles
-  # A running server answers / with 404; anything else is a failure.
   for i in 1 2 3 4 5 6 7 8 9 10; do
-    code=\$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$PORT/ || true)
-    [ \"\$code\" = 404 ] && exit 0
+    curl -s http://127.0.0.1:$PORT/healthz | grep -q '\"commit\":\"$commit\"' && exit 0
     sleep 1
   done
-  echo \"✗ not answering; journalctl -u minifiles -n 40\" >&2
+  echo \"✗ not answering with $commit; journalctl -u minifiles -n 40\" >&2
   exit 1
 "
-echo "✓ deployed"
+
+# Before bin/provision has added the Caddy block there is no public hostname
+# to check, and the box's answer is the whole result.
+if [ -n "$DOMAIN" ] && $SSH "$HOST" "grep -q '^$DOMAIN {' /etc/caddy/Caddyfile"; then
+  curl -fsS --max-time 10 "https://$DOMAIN/healthz" | grep -q "\"commit\":\"$commit\"" \
+    || { echo "✗ https://$DOMAIN/healthz is not answering with $commit" >&2; exit 1; }
+fi
+echo "✓ deployed $commit"

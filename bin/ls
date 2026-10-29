@@ -5,6 +5,7 @@
 #   bin/ls
 set -euo pipefail
 . "$(dirname "$0")/_lib"
+need_upload_key
 
 case "${1:-}" in -h|--help) help; exit 0 ;; esac
 need_domain
