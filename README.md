@@ -8,6 +8,7 @@ page: anything that is not a file is a 404.
 
     bin/put talk.pdf talks/2026.pdf    upload or replace; prints the URL
     bin/rm talks/2026.pdf              stop serving it
+    bin/rm talks/2026.pdf --stats      ...and clear its request history, even once the file is gone
     bin/ls                             what is served
     bin/stats                          requests and visitors, per path
     bin/stats talks/2026.pdf           one path by day, and its recent requests

@@ -2,18 +2,37 @@
 #
 # Stop serving a file. Its URL returns 404 from the next request on.
 #
-#   bin/rm PATH
+#   bin/rm PATH            remove the file; its request history stays
+#   bin/rm PATH --stats    remove it if it is still there, and clear its
+#                          request history too
 #
-# Its request history stays; bin/stats PATH still reads it.
+# --stats works on a path whose file is already gone, so history left behind
+# by an earlier bin/rm can be cleared later.
 set -euo pipefail
 . "$(dirname "$0")/_lib"
+
+stats=false
+path=
+for a in "$@"; do
+  case "$a" in
+    --stats) stats=true ;;
+    -h|--help) help; exit 0 ;;
+    *) [ -z "$path" ] || { help >&2; exit 1; }; path=${a#/} ;;
+  esac
+done
+[ -n "$path" ] || { help >&2; exit 1; }
+valid_path "$path" || { echo "Not a usable path: $path" >&2; exit 1; }
 need_upload_key
 
-case "${1:-}" in -h|--help|'') help; exit 0 ;; esac
-path=${1#/}
-valid_path "$path" || { echo "Not a usable path: $path" >&2; exit 1; }
+if $AWS s3api head-object --bucket "$BUCKET" --key "$path" >/dev/null 2>&1; then
+  $AWS s3 rm --only-show-errors "s3://$BUCKET/$path"
+  echo "Removed: /$path"
+elif ! $stats; then
+  echo "Nothing is served at /$path" >&2
+  exit 1
+fi
 
-$AWS s3api head-object --bucket "$BUCKET" --key "$path" >/dev/null 2>&1 \
-  || { echo "Nothing is served at /$path" >&2; exit 1; }
-$AWS s3 rm --only-show-errors "s3://$BUCKET/$path"
-echo "Removed: /$path"
+if $stats; then
+  n=$($SSH "$HOST" "cd ~/minifiles/server && DB_PATH=\$HOME/minifiles-data/hits.db node --no-warnings forget.mjs $(printf '%q' "$path")")
+  echo "Cleared: $n request$([ "$n" = 1 ] || echo s) for /$path"
+fi
