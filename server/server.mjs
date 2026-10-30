@@ -4,6 +4,10 @@
 // Caddy terminates TLS in front of this and is the only thing that can reach
 // it; it binds loopback. There is no index and no listing: anything that is
 // not an object in the bucket, including `/`, is a plain 404.
+//
+// Robots are kept out three ways: /robots.txt disallows everything, every
+// file goes out with X-Robots-Tag: noindex for any crawler that fetches it
+// anyway, and a user agent that says it is a robot is refused outright.
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -57,6 +61,11 @@ function visitor(req) {
   return crypto.createHmac('sha256', VISITOR_SALT).update(ip).digest('hex').slice(0, 16);
 }
 
+// Self-declared robots: search engines, AI crawlers, archivers, and the
+// link-preview fetchers of chat apps (Slackbot, Twitterbot, Discordbot,
+// facebookexternalhit). One that lies about its user agent gets through.
+const ROBOT = /bot\b|crawl|spider|slurp|archiver|facebookexternalhit/i;
+
 function plain(res, status, body = '') {
   res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end(body);
@@ -74,6 +83,10 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ ok: true, commit }));
   }
+  // Also not a file; bin/put refuses this one too.
+  if (req.url === '/robots.txt') return plain(res, 200, 'User-agent: *\nDisallow: /\n');
+  // Refused before S3 and not recorded, so robots never show up in bin/stats.
+  if (ROBOT.test(req.headers['user-agent'] ?? '')) return plain(res, 403);
 
   const key = keyFor(req.url);
   if (!key) return plain(res, 404, 'Not found\n');
@@ -104,6 +117,7 @@ const server = http.createServer(async (req, res) => {
     'Accept-Ranges': 'bytes',
     // Every fetch should come back here to be counted.
     'Cache-Control': 'no-cache',
+    'X-Robots-Tag': 'noindex, nofollow',
   };
   for (const name of Object.keys(headers)) if (headers[name] == null) delete headers[name];
   res.writeHead(status, headers);

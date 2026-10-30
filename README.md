@@ -30,8 +30,12 @@ Each script's `--help` is its header comment.
   header, the user agent and the referrer. `bin/stats` reads the table over
   ssh.
 - **`/healthz`** answers `{"ok": true, "commit": …}`, stamped by `bin/deploy`,
-  which checks it on the box and at the public hostname. It is the one path
-  that cannot be a file.
+  which checks it on the box and at the public hostname.
+- **Robots** are kept out: `/robots.txt` disallows everything, files carry
+  `X-Robots-Tag: noindex`, and a user agent that names itself a robot gets a
+  403 that is not recorded. That includes chat apps' link-preview fetchers, so
+  links pasted into Slack, iMessage and the like get no preview.
+- `/healthz` and `/robots.txt` are the two paths that cannot be files.
 
 `minifiles.conf` holds the domain, the bucket and the box. Both IAM policies
 are in `iam/`.
