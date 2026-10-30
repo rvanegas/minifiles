@@ -4,12 +4,11 @@
 //   node stats.mjs           every path: requests, visitors, first and last
 //   node stats.mjs PATH      that path by day, then its last 25 requests
 //
-// A browser playing audio or video fetches one file in many ranged pieces.
-// Only a piece starting at byte 0 counts as a request, so one play is one.
+// What counts as a request is counted.mjs.
 import { DatabaseSync } from 'node:sqlite';
+import { COUNTED } from './counted.mjs';
 
 const db = new DatabaseSync(process.env.DB_PATH, { readOnly: true });
-const COUNTED = `(range IS NULL OR range LIKE 'bytes=0-%')`;
 
 const local = (iso) => new Date(iso).toLocaleString('sv-SE').slice(0, 16);
 const day = (iso) => new Date(iso).toLocaleDateString('sv-SE');
