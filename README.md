@@ -7,6 +7,7 @@ page: anything that is not a file is a 404.
 ## Using it
 
     bin/put talk.pdf talks/2026.pdf    upload or replace; prints the URL
+    bin/get talks/2026.pdf             download it, without counting as a request
     bin/rm talks/2026.pdf              stop serving it
     bin/rm talks/2026.pdf --stats      ...and clear its request history, even once the file is gone
     bin/ls                             what is served
@@ -18,7 +19,7 @@ Each script's `--help` is its header comment.
 ## How it is put together
 
 - **Files** are objects in `example-minifiles` (us-west-2), and the key is the
-  URL path. The bucket is private. `bin/put`, `rm` and `ls` act as IAM
+  URL path. The bucket is private. `bin/put`, `get`, `rm` and `ls` act as IAM
   `minifiles-upload`, whose key is in `~/.config/minifiles/upload.env`.
 - **The server** is `server/server.mjs`, a systemd service `minifiles` on
   a Lightsail box, on loopback

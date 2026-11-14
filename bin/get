@@ -1,0 +1,37 @@
+#!/bin/bash
+#
+# Download a served file, straight from the bucket, so it is not counted as a
+# request.
+#
+#   bin/get PATH           saved as PATH's basename in this directory
+#   bin/get PATH FILE      saved as FILE
+#   bin/get PATH -         written to stdout
+#
+# An existing FILE is not overwritten.
+set -euo pipefail
+. "$(dirname "$0")/_lib"
+
+args=()
+for a in "$@"; do
+  case "$a" in
+    -h|--help) help; exit 0 ;;
+    *) args+=("$a") ;;
+  esac
+done
+[ ${#args[@]} -ge 1 ] && [ ${#args[@]} -le 2 ] || { help >&2; exit 1; }
+
+path=${args[0]#/}
+file=${args[1]:-$(basename "$path")}
+valid_path "$path" || { echo "Not a usable path: $path" >&2; exit 1; }
+need_upload_key
+
+$AWS s3api head-object --bucket "$BUCKET" --key "$path" >/dev/null 2>&1 \
+  || { echo "Nothing is served at /$path" >&2; exit 1; }
+
+if [ "$file" = - ]; then
+  $AWS s3 cp --only-show-errors "s3://$BUCKET/$path" -
+  exit 0
+fi
+[ ! -e "$file" ] || { echo "Already exists: $file" >&2; exit 1; }
+$AWS s3 cp --only-show-errors "s3://$BUCKET/$path" "$file"
+echo "Saved: $file"
