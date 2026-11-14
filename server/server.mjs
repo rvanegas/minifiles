@@ -11,6 +11,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { pipeline } from 'node:stream';
 import { DatabaseSync } from 'node:sqlite';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 
@@ -136,11 +137,15 @@ const server = http.createServer(async (req, res) => {
     req.headers['user-agent'] ?? null,
     req.headers.referer ?? null,
   );
-  object.Body.on('error', (err) => {
-    console.error(`${key}: body: ${err.message}`);
-    res.destroy();
+  // pipeline, not pipe: when a client hangs up partway, which media players
+  // do all the time, the S3 body must be destroyed too. Left open, it holds
+  // one of the SDK's 50 sockets for good, and once all 50 are held every
+  // request that needs S3 waits forever. A client already gone before S3
+  // answered gets the same, and pipeline would throw for it.
+  if (res.destroyed) return object.Body.destroy();
+  pipeline(object.Body, res, (err) => {
+    if (err && err.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error(`${key}: body: ${err.message}`);
   });
-  object.Body.pipe(res);
 });
 
 server.listen(Number(PORT), '127.0.0.1', () => {
