@@ -28,19 +28,19 @@ valid_path() {
     && [ "$1" != healthz ] && [ "$1" != robots.txt ]
 }
 
-# served/ holds a copy of every served file at its path, kept by bin/put and
+# files/ holds a copy of every served file at its path, kept by bin/put and
 # bin/rm and brought in line with the bucket by bin/sync. Not in git.
-SERVED="$ROOT/served"
+FILES="$ROOT/files"
 keep_copy() {  # FILE PATH
-  local dest="$SERVED/$2"
+  local dest="$FILES/$2"
   [ "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")" = "$dest" ] && return
   mkdir -p "$(dirname "$dest")" && cp "$1" "$dest" \
-    || echo "Could not keep a copy at served/$2; bin/sync will fetch it." >&2
+    || echo "Could not keep a copy at files/$2; bin/sync will fetch it." >&2
 }
 drop_copy() {  # PATH
-  rm -f "$SERVED/$1"
-  local dir; dir=$(dirname "$SERVED/$1")
-  while [ "$dir" != "$SERVED" ] && rmdir "$dir" 2>/dev/null; do dir=$(dirname "$dir"); done
+  rm -f "$FILES/$1"
+  local dir; dir=$(dirname "$FILES/$1")
+  while [ "$dir" != "$FILES" ] && rmdir "$dir" 2>/dev/null; do dir=$(dirname "$dir"); done
 }
 
 need_domain() {

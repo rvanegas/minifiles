@@ -3,4 +3,4 @@ node_modules/
 *.db-*
 .env
 server/deployed.json
-served/
+files/

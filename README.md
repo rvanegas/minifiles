@@ -11,7 +11,7 @@ page: anything that is not a file is a 404.
     bin/rm talks/2026.pdf              stop serving it
     bin/rm talks/2026.pdf --stats      ...and clear its request history, even once the file is gone
     bin/ls                             what is served
-    bin/sync                           make served/ match the bucket
+    bin/sync                           make files/ match the bucket
     bin/stats                          requests and visitors, per path
     bin/stats talks/2026.pdf           one path by day, and its recent requests
 
@@ -22,7 +22,7 @@ Each script's `--help` is its header comment.
 - **Files** are objects in `example-minifiles` (us-west-2), and the key is the
   URL path. The bucket is private. `bin/put`, `get`, `rm` and `ls` act as IAM
   `minifiles-upload`, whose key is in `~/.config/minifiles/upload.env`.
-- **`served/`** holds a local copy of each file at its path. `bin/put` and
+- **`files/`** holds a local copy of each file at its path. `bin/put` and
   `bin/rm` keep it current; `bin/sync` catches up with the bucket, fetching
   what is missing and deleting what is no longer served. It is not in git.
 - **The server** is `server/server.mjs`, a systemd service `minifiles` on

@@ -9,7 +9,7 @@
 # PATH is letters, digits, and . _ ~ -, with / between segments, and does not
 # start with _ . Content type comes from the extension. Replacing a file keeps
 # its request history; the history is keyed by path. A copy is kept at
-# served/PATH; see bin/sync.
+# files/PATH; see bin/sync.
 set -euo pipefail
 . "$(dirname "$0")/_lib"
 need_upload_key
