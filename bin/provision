@@ -9,9 +9,8 @@
 #   * DOMAIN set in minifiles.conf
 #   * ~/.config/minifiles/server.env, mode 600, holding AWS_ACCESS_KEY_ID and
 #     AWS_SECRET_ACCESS_KEY for an IAM user whose only policy is
-#     iam/minifiles-server.json — read-only, on this
-#     bucket, and nothing else.
-#     Lightsail instances get no IAM role, so the box needs a key of its own.
+#     s3:GetObject on this bucket's objects — read-only, and nothing else.
+#     The box has no IAM role, so it needs a key of its own.
 #
 # The Caddy block is added only once DOMAIN resolves to the box: Caddy asks
 # Let's Encrypt for a certificate as soon as it loads a block, and failing that

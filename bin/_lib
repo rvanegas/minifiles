@@ -2,6 +2,7 @@
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=/dev/null
+[ -f "$ROOT/minifiles.conf" ] || { echo "Copy minifiles.conf.example to minifiles.conf and fill it in." >&2; exit 1; }
 . "$ROOT/minifiles.conf"
 SSH="ssh -i $SSH_KEY -o BatchMode=yes"
 

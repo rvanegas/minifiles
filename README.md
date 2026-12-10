@@ -1,8 +1,10 @@
 # minifiles
 
-A handful of files on custom URLs at `https://files.example.com`, served out
+A handful of files on custom URLs at a domain of your own, served out
 of a private S3 bucket, with a count of who fetched what and when. No home
 page: anything that is not a file is a 404.
+
+Notes for a particular deployment go in `LOCAL.md`, which git ignores.
 
 ## Using it
 
@@ -19,14 +21,14 @@ Each script's `--help` is its header comment.
 
 ## How it is put together
 
-- **Files** are objects in `example-minifiles` (us-west-2), and the key is the
+- **Files** are objects in a bucket, `BUCKET` in `minifiles.conf`, and the key is the
   URL path. The bucket is private. `bin/put`, `get`, `rm` and `ls` act as IAM
   `minifiles-upload`, whose key is in `~/.config/minifiles/upload.env`.
 - **`files/`** holds a local copy of each file at its path. `bin/put` and
   `bin/rm` keep it current; `bin/sync` catches up with the bucket, fetching
   what is missing and deleting what is no longer served. It is not in git.
 - **The server** is `server/server.mjs`, a systemd service `minifiles` on
-  a Lightsail box, on loopback
+  a box reached over ssh, on loopback
   port 8790 behind a Caddy site block that handles TLS. It streams each file
   from S3 as IAM `minifiles-server`, read-only, whose key is in
   `~/.config/minifiles/server.env` and in the box's `~/minifiles-data/env`.
@@ -42,16 +44,18 @@ Each script's `--help` is its header comment.
   links pasted into Slack, iMessage and the like get no preview.
 - `/healthz` and `/robots.txt` are the two paths that cannot be files.
 
-`minifiles.conf` holds the domain, the bucket and the box. Both IAM policies
-are in `iam/`.
+`minifiles.conf` holds the domain, the bucket and the box; it is not in git,
+and `minifiles.conf.example` shows its shape. `minifiles-server` may only
+`s3:GetObject` on the bucket's objects; `minifiles-upload` may get, put,
+delete and list on the bucket.
 
 ## Setting it up
 
-1. Set `DOMAIN` in `minifiles.conf`.
+1. Copy `minifiles.conf.example` to `minifiles.conf` and fill it in.
 2. Create IAM users `minifiles-server` and `minifiles-upload`, each with its
-   policy from `iam/` as its only permission, and write
-   their keys to `~/.config/minifiles/server.env` and `upload.env` (mode 600)
-   as `AWS_ACCESS_KEY_ID=` and `AWS_SECRET_ACCESS_KEY=`.
+   policy above as its only permission, and write their keys to
+   `~/.config/minifiles/server.env` and `upload.env` (mode 600) as
+   `AWS_ACCESS_KEY_ID=` and `AWS_SECRET_ACCESS_KEY=`.
 3. Point an A record for the domain at the box.
 4. `bin/provision`. It creates the bucket, installs the service and adds the
    Caddy block, which it does only after DNS resolves. Running it again is

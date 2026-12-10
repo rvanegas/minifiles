@@ -1,3 +1,4 @@
+# Copy to minifiles.conf, which git ignores, and fill in.
 # What and where. Not secrets — those live under ~/.config/minifiles.
 # Sourced by every bin/ script.
 
