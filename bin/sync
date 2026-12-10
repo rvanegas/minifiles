@@ -1,0 +1,19 @@
+#!/bin/bash
+#
+# Make served/ match the bucket: fetch files that are missing or changed
+# there, and delete copies of files no longer served. Downloads come straight
+# from the bucket, so they are not counted as requests.
+#
+#   bin/sync
+#
+# bin/put and bin/rm keep served/ up to date as they go; this catches up
+# after changes made elsewhere, or fills it in from scratch.
+set -euo pipefail
+. "$(dirname "$0")/_lib"
+
+case "${1:-}" in -h|--help) help; exit 0 ;; "") ;; *) help >&2; exit 1 ;; esac
+need_upload_key
+
+mkdir -p "$SERVED"
+$AWS s3 sync --no-progress --delete "s3://$BUCKET" "$SERVED"
+find "$SERVED" -mindepth 1 -type d -empty -delete

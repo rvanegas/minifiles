@@ -1,6 +1,7 @@
 #!/bin/bash
 #
-# Stop serving a file. Its URL returns 404 from the next request on.
+# Stop serving a file. Its URL returns 404 from the next request on, and its
+# copy under served/ is deleted.
 #
 #   bin/rm PATH            remove the file; its request history stays
 #   bin/rm PATH --stats    remove it if it is still there, and clear its
@@ -27,6 +28,7 @@ need_upload_key
 if $AWS s3api head-object --bucket "$BUCKET" --key "$path" >/dev/null 2>&1; then
   $AWS s3 rm --only-show-errors "s3://$BUCKET/$path"
   echo "Removed: /$path"
+  drop_copy "$path"
 elif ! $stats; then
   echo "Nothing is served at /$path" >&2
   exit 1

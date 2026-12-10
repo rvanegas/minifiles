@@ -8,7 +8,8 @@
 #
 # PATH is letters, digits, and . _ ~ -, with / between segments, and does not
 # start with _ . Content type comes from the extension. Replacing a file keeps
-# its request history; the history is keyed by path.
+# its request history; the history is keyed by path. A copy is kept at
+# served/PATH; see bin/sync.
 set -euo pipefail
 . "$(dirname "$0")/_lib"
 need_upload_key
@@ -39,3 +40,4 @@ verb=Uploaded
 $AWS s3api head-object --bucket "$BUCKET" --key "$path" >/dev/null 2>&1 && verb=Replaced
 $AWS s3 cp --only-show-errors "$file" "s3://$BUCKET/$path" ${extra[@]+"${extra[@]}"}
 echo "$verb: https://$DOMAIN/$path"
+keep_copy "$file" "$path"
