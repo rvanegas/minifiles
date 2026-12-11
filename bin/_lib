@@ -1,16 +1,43 @@
 # Sourced by the other scripts: configuration, and the ssh and aws commands.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# shellcheck source=/dev/null
-[ -f "$ROOT/minifiles.conf" ] || { echo "Copy minifiles.conf.example to minifiles.conf and fill it in." >&2; exit 1; }
-. "$ROOT/minifiles.conf"
+
+# Configuration is ~/.config/minifiles/config.toml: flat `key = value` lines,
+# strings quoted. MINIFILES_<KEY> in the environment overrides each key.
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/minifiles"
+config="$CONFIG_DIR/config.toml"
+[ -f "$config" ] \
+  || { echo "No $config: copy config.toml.example there and fill it in." >&2; exit 1; }
+conf() {  # KEY
+  local env="MINIFILES_$(echo "$1" | tr a-z A-Z)" v
+  if [ -n "${!env:-}" ]; then v=${!env}; else
+    v=$(awk -v k="$1" '
+      { sub(/^[ \t]+/, "") }
+      index($0, k) == 1 && substr($0, length(k) + 1) ~ /^[ \t]*=/ {
+        sub(/^[^=]*=[ \t]*/, "")
+        if (sub(/^"/, "")) sub(/".*$/, ""); else sub(/[ \t]*(#.*)?$/, "")
+        print; exit
+      }' "$config")
+  fi
+  case "$v" in "~/"*) v="$HOME/${v#\~/}" ;; esac
+  printf '%s' "$v"
+}
+DOMAIN=$(conf domain)
+BUCKET=$(conf bucket)
+REGION=$(conf region)
+HOST=$(conf host)
+SSH_KEY=$(conf ssh_key)
+PORT=$(conf port)
+for k in BUCKET REGION HOST SSH_KEY PORT; do
+  [ -n "${!k}" ] || { echo "$config needs $(echo $k | tr A-Z a-z)." >&2; exit 1; }
+done
 SSH="ssh -i $SSH_KEY -o BatchMode=yes"
 
 # Uploads are made as IAM minifiles-upload, whose key is in
-# ~/.config/minifiles/upload.env (mode 600): read, write, delete and list on
+# $CONFIG_DIR/upload.env (mode 600): read, write, delete and list on
 # this bucket and nothing else. Exported for the aws CLI, which prefers it to
 # any profile.
-upload_env=~/.config/minifiles/upload.env
+upload_env=$CONFIG_DIR/upload.env
 if [ -f "$upload_env" ]; then
   set -a
   # shellcheck source=/dev/null
@@ -45,7 +72,7 @@ drop_copy() {  # PATH
 }
 
 need_domain() {
-  [ -n "$DOMAIN" ] || { echo "Set DOMAIN in minifiles.conf first." >&2; exit 1; }
+  [ -n "$DOMAIN" ] || { echo "Set domain in $config first." >&2; exit 1; }
 }
 
 help() {

@@ -6,7 +6,7 @@
 #   bin/provision
 #
 # Needs, before it will run:
-#   * DOMAIN set in minifiles.conf
+#   * domain set in ~/.config/minifiles/config.toml
 #   * ~/.config/minifiles/server.env, mode 600, holding AWS_ACCESS_KEY_ID and
 #     AWS_SECRET_ACCESS_KEY for an IAM user whose only policy is
 #     s3:GetObject on this bucket's objects — read-only, and nothing else.
@@ -21,7 +21,7 @@ set -euo pipefail
 case "${1:-}" in -h|--help) help; exit 0 ;; esac
 need_domain
 
-creds=~/.config/minifiles/server.env
+creds=$CONFIG_DIR/server.env
 [ -f "$creds" ] || { echo "Missing $creds; see bin/provision --help" >&2; exit 1; }
 grep -q '^AWS_ACCESS_KEY_ID=' "$creds" && grep -q '^AWS_SECRET_ACCESS_KEY=' "$creds" \
   || { echo "$creds needs AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY" >&2; exit 1; }

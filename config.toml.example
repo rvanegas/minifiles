@@ -1,0 +1,12 @@
+# Copy to ~/.config/minifiles/config.toml and fill in. Not secrets; those are
+# server.env and upload.env beside it. Each key can be overridden by
+# MINIFILES_<KEY>, e.g. MINIFILES_DOMAIN.
+
+domain = "files.example.com"     # the domain the files are served on
+bucket = "example-minifiles"
+region = "us-west-2"
+
+# The box the server runs on, over ssh. Other services may share it.
+host = "ubuntu@203.0.113.10"
+ssh_key = "~/.ssh/id_ed25519"
+port = 8790
